@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Faucet DApp</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.2/dist/ethers.umd.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      padding: 40px;
+    }
+    .card {
+      background: white;
+      max-width: 700px;
+      margin: auto;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #4f46e5;
+      color: white;
+      cursor: pointer;
+      margin-right: 10px;
+      margin-bottom: 10px;
+    }
+    button:hover {
+      background: #4338ca;
+    }
+    p {
+      font-size: 18px;
+      margin: 12px 0;
+    }
+    a {
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Faucet DApp</h1>
+
+    <button id="connectBtn">Connect MetaMask</button>
+    <button id="claimBtn">Claim 0.01 ETH</button>
+    <button id="depositBtn">Deposit 0.05 ETH</button>
+
+    <p><strong>Connected Wallet:</strong> <span id="wallet">Not connected</span></p>
+    <p><strong>Faucet Balance:</strong> <span id="balance">-</span></p>
+    <p><strong>Request Amount:</strong> 0.01 ETH</p>
+    <p><strong>Transaction Hash:</strong> <span id="txHash">-</span></p>
+  </div>
+
+  <script>
+    let provider;
+    let signer;
+    let contract;
+
+    const contractAddress = "0xa02b9138e0851d1508C189fe282CFF09A3F252fC";
+    const abi = [
+      "function getBalance() public view returns (uint)",
+      "function claim() public",
+      "function deposit() public payable"
+    ];
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        alert("MetaMask not installed");
+        return;
+      }
+
+      provider = new ethers.BrowserProvider(window.ethereum);
+      await provider.send("eth_requestAccounts", []);
+      signer = await provider.getSigner();
+
+      const address = await signer.getAddress();
+      document.getElementById("wallet").innerText = address;
+
+      contract = new ethers.Contract(contractAddress, abi, signer);
+      await updateBalance();
+    }
+
+    async function updateBalance() {
+      if (!contract) return;
+      const balance = await contract.getBalance();
+      document.getElementById("balance").innerText =
+        ethers.formatEther(balance) + " ETH";
+    }
+
+    async function claimETH() {
+      if (!contract) {
+        alert("Please connect MetaMask first.");
+        return;
+      }
+
+      try {
+        const tx = await contract.claim();
+        document.getElementById("txHash").innerHTML =
+          `<a href="https://sepolia.etherscan.io/tx/${tx.hash}" target="_blank">${tx.hash}</a>`;
+        await tx.wait();
+        await updateBalance();
+        alert("Claim successful!");
+      } catch (err) {
+        console.error(err);
+        alert("Claim failed.");
+      }
+    }
+
+    async function depositETH() {
+      if (!contract) {
+        alert("Please connect MetaMask first.");
+        return;
+      }
+
+      try {
+        const tx = await contract.deposit({
+          value: ethers.parseEther("0.05")
+        });
+        document.getElementById("txHash").innerHTML =
+          `<a href="https://sepolia.etherscan.io/tx/${tx.hash}" target="_blank">${tx.hash}</a>`;
+        await tx.wait();
+        await updateBalance();
+        alert("Deposit successful!");
+      } catch (err) {
+        console.error(err);
+        alert("Deposit failed.");
+      }
+    }
+
+    document.getElementById("connectBtn").onclick = connectWallet;
+    document.getElementById("claimBtn").onclick = claimETH;
+    document.getElementById("depositBtn").onclick = depositETH;
+  </script>
+</body>
+</html>
